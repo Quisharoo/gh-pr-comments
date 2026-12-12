@@ -37,6 +37,16 @@ gh pr-comments --pr 123 --save    # Save to .pr-comments/
 - `--no-color` - Disable ANSI colors
 - `--save-dir <path>` - Override save directory (default: `.pr-comments/`)
 
+## Check an export without a GitHub account
+
+A reviewer writes `use a || b`. The old formatter saw two pipes, assumed
+a Markdown table and exported an empty comment. This regression test passes
+a synthetic review through the same export code the CLI uses.
+
+```sh
+go test ./internal -run TestExportPreservesReviewExpressionsWithPipes -v
+```
+
 ## Development
 ```bash
 go test ./...

@@ -104,3 +104,29 @@ func TestCleanCommentBodyPreservesDetailsContent(t *testing.T) {
 		}
 	}
 }
+
+func TestExportPreservesReviewExpressionsWithPipes(t *testing.T) {
+	for _, body := range []string{
+		"Use a || b here.",
+		"Try build | sort | uniq",
+		"See `a || b` before merging.",
+	} {
+		payload := commentPayload{reviewComments: []*github.PullRequestComment{
+			{Body: github.String(body), User: &github.User{Login: github.String("reviewer")}},
+		}}
+		out := BuildOutput(&PullRequestSummary{}, payload, NormalizationOptions{})
+		if got, want := out.Comments[0].Comments[0].BodyText, strings.ReplaceAll(body, "`", ""); got != want {
+			t.Errorf("exported %q, want %q", got, want)
+		}
+	}
+}
+
+func TestCleanCommentBodyOmitsDelimitedTableRows(t *testing.T) {
+	body := `Keep this
+| key | value |
+| --- | --- |
+| a | b |`
+	if got := cleanCommentBody(body, NormalizationOptions{}); got != "Keep this" {
+		t.Fatalf("got %q", got)
+	}
+}
