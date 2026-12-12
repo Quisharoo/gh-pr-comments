@@ -278,8 +278,8 @@ func cleanCommentBody(body string, opts NormalizationOptions) string {
 		if line == "---" || line == "***" || line == "___" {
 			continue
 		}
-		if strings.Count(line, "|") >= 2 {
-			// Drop Markdown table rows entirely.
+		// A boolean expression or shell pipeline can contain several pipes.
+		if len(line) > 1 && strings.HasPrefix(line, "|") && strings.HasSuffix(line, "|") {
 			continue
 		}
 		for {
