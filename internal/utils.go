@@ -30,10 +30,10 @@ var (
 
 // Lipgloss styles for PR summary display
 var (
-	prDimStyle        = lipgloss.NewStyle().Faint(true)
-	prRepoStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
-	prNumberStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
-	prBranchStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))
+	prDimStyle    = lipgloss.NewStyle().Faint(true)
+	prRepoStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
+	prNumberStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+	prBranchStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))
 )
 
 // renderStyle applies a lipgloss style conditionally
@@ -66,21 +66,6 @@ func (r Repository) fullName() string {
 	default:
 		return owner + "/" + name
 	}
-}
-
-// DetectRepository determines the owner/name pair for the current context.
-func DetectRepository(ctx context.Context) (string, string, error) {
-	repos, err := DetectRepositories(ctx)
-	if err != nil {
-		return "", "", err
-	}
-	if len(repos) == 0 {
-		return "", "", errors.New("no repositories found")
-	}
-	if len(repos) > 1 {
-		return "", "", errors.New("multiple repositories detected; use DetectRepositories")
-	}
-	return repos[0].Owner, repos[0].Name, nil
 }
 
 // DetectRepositories returns all repositories discoverable from the current directory.
@@ -262,11 +247,6 @@ func parseRepoFromRemote(remote string) string {
 // SelectPromptOptions toggles visual enhancements for the interactive prompt.
 type SelectPromptOptions struct {
 	Colorize bool
-}
-
-// SelectPullRequest chooses a PR using the numbered prompt flow.
-func SelectPullRequest(ctx context.Context, prs []*PullRequestSummary, in io.Reader, out io.Writer) (*PullRequestSummary, error) {
-	return SelectPullRequestWithOptions(ctx, prs, in, out, SelectPromptOptions{})
 }
 
 // SelectPullRequestWithOptions chooses a PR with additional display options.

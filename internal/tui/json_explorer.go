@@ -752,7 +752,6 @@ func collapseAll(node *JSONNode) {
 	}
 }
 
-
 // ExploreJSON launches an interactive JSON explorer.
 func ExploreJSON(jsonData []byte) error {
 	model, err := NewJSONExplorerModel(jsonData)
@@ -814,9 +813,9 @@ func (m JSONExplorerModel) extractURL(node *JSONNode) string {
 	// Check if key suggests it's a URL (permalink, url, link, etc.)
 	keyLower := strings.ToLower(node.Key)
 	if strings.Contains(keyLower, "url") ||
-	   strings.Contains(keyLower, "link") ||
-	   strings.Contains(keyLower, "permalink") ||
-	   strings.Contains(keyLower, "href") {
+		strings.Contains(keyLower, "link") ||
+		strings.Contains(keyLower, "permalink") ||
+		strings.Contains(keyLower, "href") {
 		if urlPattern.MatchString(valueStr) {
 			return urlPattern.FindString(valueStr)
 		}
