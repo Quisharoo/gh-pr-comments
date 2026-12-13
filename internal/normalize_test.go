@@ -44,7 +44,7 @@ func TestBuildOutputKeepsBotsAndCleansBody(t *testing.T) {
 		RepoName:  "chatgpt-obsidian-converter",
 	}
 
-	out := BuildOutput(pr, payload, NormalizationOptions{})
+	out := BuildOutput(pr, payload)
 
 	if len(out.Comments) != 2 {
 		t.Fatalf("expected 2 author groups including bots, got %d", len(out.Comments))
@@ -90,7 +90,7 @@ func TestCleanCommentBodyPreservesDetailsContent(t *testing.T) {
 		t.Fatalf("read fixture: %v", err)
 	}
 	body := string(data)
-	got := cleanCommentBody(body, NormalizationOptions{})
+	got := cleanCommentBody(body)
 	checks := []string{
 		"Prevent overwriting a generic file",
 		"Return an error in SaveOutput",
@@ -114,7 +114,7 @@ func TestExportPreservesReviewExpressionsWithPipes(t *testing.T) {
 		payload := commentPayload{reviewComments: []*github.PullRequestComment{
 			{Body: github.String(body), User: &github.User{Login: github.String("reviewer")}},
 		}}
-		out := BuildOutput(&PullRequestSummary{}, payload, NormalizationOptions{})
+		out := BuildOutput(&PullRequestSummary{}, payload)
 		if got, want := out.Comments[0].Comments[0].BodyText, strings.ReplaceAll(body, "`", ""); got != want {
 			t.Errorf("exported %q, want %q", got, want)
 		}
@@ -126,7 +126,7 @@ func TestCleanCommentBodyOmitsDelimitedTableRows(t *testing.T) {
 | key | value |
 | --- | --- |
 | a | b |`
-	if got := cleanCommentBody(body, NormalizationOptions{}); got != "Keep this" {
+	if got := cleanCommentBody(body); got != "Keep this" {
 		t.Fatalf("got %q", got)
 	}
 }

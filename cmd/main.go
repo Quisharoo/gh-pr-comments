@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -26,16 +27,37 @@ func main() {
 	}
 }
 
+// deps holds the outside world run talks to, so tests can replace GitHub and
+// repository discovery.
+type deps struct {
+	newFetcher  func(ctx context.Context) (*ghprcomments.Fetcher, error)
+	detectRepos func(ctx context.Context) ([]ghprcomments.Repository, error)
+	interactive func(out io.Writer) bool
+}
+
+func defaultDeps() deps {
+	return deps{
+		newFetcher:  newGitHubFetcher,
+		detectRepos: ghprcomments.DetectRepositories,
+		interactive: isTerminalWriter,
+	}
+}
+
 func run(args []string, in io.Reader, out, errOut io.Writer) error {
+	return runWith(args, in, out, errOut, defaultDeps())
+}
+
+func runWith(args []string, in io.Reader, out, errOut io.Writer, d deps) error {
 	args = normalizeArgs(args)
 	fs := flag.NewFlagSet("gh-pr-comments", flag.ContinueOnError)
-	fs.SetOutput(errOut)
+	// Buffer flag output: --help goes to stdout, parse errors to stderr.
+	var flagOut bytes.Buffer
+	fs.SetOutput(&flagOut)
 
 	var prNumber int
 	var flat bool
 	var text bool
 	var save bool
-	var stripHTML bool
 	var noColour bool
 	var noColor bool
 	var saveDir string
@@ -46,22 +68,22 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 	fs.BoolVar(&flat, "flat", false, "emit a single JSON array of comments")
 	fs.BoolVar(&text, "text", false, "render comments as Markdown")
 	fs.BoolVar(&save, "save", false, "persist output (defaults to .pr-comments/; override via --save-dir or GH_PR_COMMENTS_SAVE_DIR)")
-	fs.BoolVar(&stripHTML, "strip-html", false, "strip HTML tags from comment bodies")
 	fs.BoolVar(&noColour, "no-colour", false, "disable coloured terminal output")
 	fs.BoolVar(&noColor, "no-color", false, "disable colored terminal output")
 	fs.StringVar(&saveDir, "save-dir", "", "override directory used by --save")
 	fs.BoolVar(&noInteractive, "no-interactive", false, "disable interactive TUI (for piping/scripting)")
 
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			_, werr := out.Write(flagOut.Bytes())
+			return werr
+		}
+		_, _ = errOut.Write(flagOut.Bytes())
 		return err
 	}
 
 	if flat && text {
 		return errors.New("cannot use --flat together with --text")
-	}
-
-	if text {
-		stripHTML = true
 	}
 
 	// Determine if we should use interactive mode
@@ -70,7 +92,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 	// - --save is set (saving is non-interactive)
 	// - --text is set (markdown output is non-interactive)
 	// - stdout is not a TTY (piping)
-	useInteractive := !noInteractive && !save && !text && isTerminalWriter(out)
+	useInteractive := !noInteractive && !save && !text && d.interactive(out)
 
 	if noColor {
 		noColour = true
@@ -83,42 +105,15 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 		saveDir = strings.TrimSpace(os.Getenv("GH_PR_COMMENTS_SAVE_DIR"))
 	}
 
-	colorEnabled := !noColour && isTerminalWriter(out)
+	colorEnabled := !noColour && d.interactive(out)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	host := os.Getenv("GH_HOST")
-	if host == "" {
-		host = "github.com"
-	}
-
-	token := os.Getenv("GH_TOKEN")
-	if token == "" {
-		token = os.Getenv("GITHUB_TOKEN")
-	}
-
-	// If token not in environment, try to ask `gh` for the token (user already logged in
-	// with the GitHub CLI). This keeps UX smooth for users who authenticate via `gh`.
-	if token == "" {
-		if out, err := exec.CommandContext(ctx, "gh", "auth", "token").Output(); err == nil {
-			tok := strings.TrimSpace(string(out))
-			if tok != "" {
-				token = tok
-			}
-		}
-	}
-
-	if token == "" {
-		return errors.New("GH_TOKEN or GITHUB_TOKEN not set; run `gh auth login`")
-	}
-
-	client, err := ghprcomments.NewGitHubClient(ctx, token, host)
+	fetcher, err := d.newFetcher(ctx)
 	if err != nil {
-		return fmt.Errorf("create GitHub client: %w", err)
+		return err
 	}
-
-	fetcher := ghprcomments.NewFetcher(client)
 
 	var prSummary *ghprcomments.PullRequestSummary
 	var selectedRepo ghprcomments.Repository
@@ -144,7 +139,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 			if ctxToUse == nil {
 				ctxToUse = ctx
 			}
-			repos, reposErr = ghprcomments.DetectRepositories(ctxToUse)
+			repos, reposErr = d.detectRepos(ctxToUse)
 			if reposErr != nil {
 				return
 			}
@@ -205,39 +200,6 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 				selectedRepo = ghprcomments.Repository{Owner: prSummary.RepoOwner, Name: prSummary.RepoName, Path: prSummary.LocalPath}
 			}
 		}
-
-		// If interactive mode and PR was specified, fetch comments and launch JSON explorer directly
-		if useInteractive {
-			owner := strings.TrimSpace(prSummary.RepoOwner)
-			repo := strings.TrimSpace(prSummary.RepoName)
-			if owner == "" || repo == "" {
-				owner = strings.TrimSpace(selectedRepo.Owner)
-				repo = strings.TrimSpace(selectedRepo.Name)
-			}
-
-			payloads, err := fetcher.FetchComments(ctx, owner, repo, prNumber)
-			if err != nil {
-				return fmt.Errorf("fetch comments: %w", err)
-			}
-
-			normOpts := ghprcomments.NormalizationOptions{
-				StripHTML: stripHTML,
-			}
-
-			output := ghprcomments.BuildOutput(prSummary, payloads, normOpts)
-			jsonData, err := ghprcomments.MarshalJSON(output, flat)
-			if err != nil {
-				return fmt.Errorf("marshal JSON: %w", err)
-			}
-
-			// Launch JSON explorer directly
-			_, err = tui.RunUnifiedFlow(nil, jsonData)
-			if err != nil {
-				return fmt.Errorf("explore JSON: %w", err)
-			}
-
-			return nil
-		}
 	} else {
 		// Use interactive TUI by default, fall back to classic prompt only if disabled
 		if useInteractive {
@@ -248,7 +210,6 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 				PRs:                nil, // Will be fetched inside TUI
 				Fetcher:            fetcher,
 				RepositoriesLoader: loadRepositories,
-				StripHTML:          stripHTML,
 				Flat:               flat,
 			})
 			if err != nil {
@@ -350,11 +311,7 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 		return fmt.Errorf("fetch comments: %w", err)
 	}
 
-	normOpts := ghprcomments.NormalizationOptions{
-		StripHTML: stripHTML,
-	}
-
-	output := ghprcomments.BuildOutput(prSummary, payloads, normOpts)
+	output := ghprcomments.BuildOutput(prSummary, payloads)
 
 	if save {
 		state := strings.ToLower(strings.TrimSpace(prSummary.State))
@@ -410,9 +367,9 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 			return fmt.Errorf("marshal JSON: %w", err)
 		}
 
-		// Launch interactive JSON explorer by default when interactive mode is enabled
+		// --pr on a terminal opens the explorer on this pull request's comments.
 		if useInteractive {
-			if err := tui.ExploreJSON(payload); err != nil {
+			if _, err := tui.RunUnifiedFlow(nil, payload); err != nil {
 				return fmt.Errorf("explore JSON: %w", err)
 			}
 			return nil
@@ -434,6 +391,41 @@ func run(args []string, in io.Reader, out, errOut io.Writer) error {
 	}
 
 	return nil
+}
+
+// newGitHubFetcher authenticates with GH_TOKEN, GITHUB_TOKEN or `gh auth token`.
+func newGitHubFetcher(ctx context.Context) (*ghprcomments.Fetcher, error) {
+	host := os.Getenv("GH_HOST")
+	if host == "" {
+		host = "github.com"
+	}
+
+	token := os.Getenv("GH_TOKEN")
+	if token == "" {
+		token = os.Getenv("GITHUB_TOKEN")
+	}
+
+	// If token not in environment, try to ask `gh` for the token (user already logged in
+	// with the GitHub CLI). This keeps UX smooth for users who authenticate via `gh`.
+	if token == "" {
+		if out, err := exec.CommandContext(ctx, "gh", "auth", "token").Output(); err == nil {
+			tok := strings.TrimSpace(string(out))
+			if tok != "" {
+				token = tok
+			}
+		}
+	}
+
+	if token == "" {
+		return nil, errors.New("GH_TOKEN or GITHUB_TOKEN not set; run `gh auth login`")
+	}
+
+	client, err := ghprcomments.NewGitHubClient(ctx, token, host)
+	if err != nil {
+		return nil, fmt.Errorf("create GitHub client: %w", err)
+	}
+
+	return ghprcomments.NewFetcher(client), nil
 }
 
 func normalizeArgs(args []string) []string {

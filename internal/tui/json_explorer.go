@@ -752,21 +752,6 @@ func collapseAll(node *JSONNode) {
 	}
 }
 
-// ExploreJSON launches an interactive JSON explorer.
-func ExploreJSON(jsonData []byte) error {
-	model, err := NewJSONExplorerModel(jsonData)
-	if err != nil {
-		return err
-	}
-
-	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
-	if _, err := p.Run(); err != nil {
-		return fmt.Errorf("error running JSON explorer: %w", err)
-	}
-
-	return nil
-}
-
 // getNodeValueString returns a string representation of the node's value for copying.
 func (m JSONExplorerModel) getNodeValueString(node *JSONNode) string {
 	if node == nil {
