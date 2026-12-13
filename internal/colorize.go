@@ -23,12 +23,12 @@ var (
 
 // Lipgloss styles for JSON colorization
 var (
-	dimStyle        = lipgloss.NewStyle().Faint(true)                         // JSON keys
-	faintStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))     // Timestamps
-	brightCyanStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))    // Repo, author
-	yellowStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))     // Numbers, inline code
-	magentaStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))     // Branch refs
-	greenStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))    // Comment type
+	dimStyle        = lipgloss.NewStyle().Faint(true)                                      // JSON keys
+	faintStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))                  // Timestamps
+	brightCyanStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))                 // Repo, author
+	yellowStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))                  // Numbers, inline code
+	magentaStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("5"))                  // Branch refs
+	greenStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))                 // Comment type
 	linkStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("12")).Underline(true) // URLs
 )
 

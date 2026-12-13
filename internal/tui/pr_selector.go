@@ -178,27 +178,3 @@ func (m PRSelectorModel) View() string {
 func (m PRSelectorModel) GetChoice() *PullRequestSummary {
 	return m.choice
 }
-
-// SelectPullRequestInteractive launches an interactive TUI for PR selection.
-// Returns the selected PR or nil if cancelled.
-func SelectPullRequestInteractive(prs []*PullRequestSummary) (*PullRequestSummary, error) {
-	if len(prs) == 0 {
-		return nil, fmt.Errorf("no pull requests available")
-	}
-
-	model := NewPRSelectorModel(prs)
-	p := tea.NewProgram(model, tea.WithAltScreen())
-
-	finalModel, err := p.Run()
-	if err != nil {
-		return nil, fmt.Errorf("error running interactive selector: %w", err)
-	}
-
-	if m, ok := finalModel.(PRSelectorModel); ok {
-		if m.GetChoice() != nil {
-			return m.GetChoice(), nil
-		}
-	}
-
-	return nil, fmt.Errorf("selection cancelled")
-}
