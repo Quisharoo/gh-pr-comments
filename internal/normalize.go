@@ -51,13 +51,8 @@ type Comment struct {
 	Permalink string    `json:"permalink"`
 }
 
-// NormalizationOptions controls comment shaping.
-type NormalizationOptions struct {
-	StripHTML bool
-}
-
 // BuildOutput merges PR metadata and comments into the external contract.
-func BuildOutput(pr *PullRequestSummary, payload commentPayload, opts NormalizationOptions) Output {
+func BuildOutput(pr *PullRequestSummary, payload commentPayload) Output {
 	if pr == nil {
 		return Output{}
 	}
@@ -66,19 +61,19 @@ func BuildOutput(pr *PullRequestSummary, payload commentPayload, opts Normalizat
 	grouped := make(map[string][]Comment, total)
 
 	for _, ic := range payload.issueComments {
-		comment := normalizeIssueComment(ic, opts)
+		comment := normalizeIssueComment(ic)
 		author := comment.Author
 		grouped[author] = append(grouped[author], comment)
 	}
 
 	for _, rc := range payload.reviewComments {
-		comment := normalizeReviewComment(rc, opts)
+		comment := normalizeReviewComment(rc)
 		author := comment.Author
 		grouped[author] = append(grouped[author], comment)
 	}
 
 	for _, review := range payload.reviews {
-		comment := normalizeReview(review, opts)
+		comment := normalizeReview(review)
 		author := comment.Author
 		grouped[author] = append(grouped[author], comment)
 	}
@@ -148,8 +143,8 @@ func BuildOutput(pr *PullRequestSummary, payload commentPayload, opts Normalizat
 	return Output{PR: meta, CommentCount: total, Comments: commentGroups}
 }
 
-func normalizeIssueComment(c *github.IssueComment, opts NormalizationOptions) Comment {
-	body := cleanCommentBody(c.GetBody(), opts)
+func normalizeIssueComment(c *github.IssueComment) Comment {
+	body := cleanCommentBody(c.GetBody())
 	author := canonicalAuthor(safeLogin(c.GetUser()))
 
 	return Comment{
@@ -163,8 +158,8 @@ func normalizeIssueComment(c *github.IssueComment, opts NormalizationOptions) Co
 	}
 }
 
-func normalizeReviewComment(c *github.PullRequestComment, opts NormalizationOptions) Comment {
-	body := cleanCommentBody(c.GetBody(), opts)
+func normalizeReviewComment(c *github.PullRequestComment) Comment {
+	body := cleanCommentBody(c.GetBody())
 	author := canonicalAuthor(safeLogin(c.GetUser()))
 
 	var linePtr *int
@@ -186,8 +181,8 @@ func normalizeReviewComment(c *github.PullRequestComment, opts NormalizationOpti
 	}
 }
 
-func normalizeReview(r *github.PullRequestReview, opts NormalizationOptions) Comment {
-	body := cleanCommentBody(r.GetBody(), opts)
+func normalizeReview(r *github.PullRequestReview) Comment {
+	body := cleanCommentBody(r.GetBody())
 	author := canonicalAuthor(safeLogin(r.GetUser()))
 
 	return Comment{
@@ -232,13 +227,12 @@ var (
 	urlRegex                = regexp.MustCompile(`https?://[^\s)]+`)
 )
 
-func cleanCommentBody(body string, opts NormalizationOptions) string {
+func cleanCommentBody(body string) string {
 	if strings.TrimSpace(body) == "" {
 		return ""
 	}
 
-	// Always normalize to human-readable plain text regardless of incoming flags.
-	_ = opts // retained for future expansion and to preserve function signature
+	// Bodies are always exported as plain text: HTML, markdown and code fences are removed.
 
 	normalized := html.UnescapeString(body)
 	normalized = expandDetailsBlocks(normalized)

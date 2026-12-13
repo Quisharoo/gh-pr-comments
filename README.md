@@ -4,7 +4,7 @@ A GitHub CLI extension that exports every comment, review and review comment on 
 
 ## use
 
-There are no prebuilt releases yet, so build it from source with Go and install the local copy:
+There are no prebuilt releases yet, so `gh extension install Quisharoo/gh-pr-comments` does not work. Build it from source with Go and install the local copy:
 
 ```sh
 gh repo clone Quisharoo/gh-pr-comments
@@ -45,7 +45,9 @@ It finds the repository the way `gh` does: `GH_REPO`, then `gh repo view`, then 
 go vet ./... && go test ./...
 ```
 
-The tests need no GitHub account: API calls go to a local mock server, and comment cleaning is pinned by tests in `internal/normalize_test.go`.
+The tests need no GitHub account: API calls go to a local mock server, and comment cleaning is pinned by tests in `internal/normalize_test.go`. CI runs the same checks plus `gofmt`.
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds binaries for each platform and attaches them to a GitHub release so `gh extension install` works.
 
 ## license
 

@@ -80,7 +80,6 @@ type PrefetchConfig struct {
 	Fetcher            *ghprcomments.Fetcher
 	Repositories       []ghprcomments.Repository
 	RepositoriesLoader func(context.Context) ([]ghprcomments.Repository, error)
-	StripHTML          bool
 	Flat               bool
 }
 
@@ -225,11 +224,7 @@ func startPrefetchCmd(config PrefetchConfig) tea.Cmd {
 					return nil
 				}
 
-				normOpts := ghprcomments.NormalizationOptions{
-					StripHTML: config.StripHTML,
-				}
-
-				output := ghprcomments.BuildOutput(pr, payloads, normOpts)
+				output := ghprcomments.BuildOutput(pr, payloads)
 				jsonData, err := ghprcomments.MarshalJSON(output, config.Flat)
 				if err != nil {
 					results[i].warn = fmt.Errorf("failed to marshal JSON for %s/%s#%d: %w", owner, repo, pr.Number, err)
