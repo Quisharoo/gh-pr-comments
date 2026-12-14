@@ -1,6 +1,6 @@
 module github.com/Quisharoo/gh-pr-comments
 
-go 1.24.0
+go 1.25.0
 
 require (
 	github.com/atotto/clipboard v0.1.4
@@ -11,8 +11,8 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/muesli/reflow v0.3.0
 	golang.org/x/oauth2 v0.21.0
-	golang.org/x/sync v0.17.0
-	golang.org/x/term v0.24.0
+	golang.org/x/sync v0.20.0
+	golang.org/x/term v0.43.0
 )
 
 require (
@@ -35,7 +35,7 @@ require (
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/sahilm/fuzzy v0.1.1 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
-	golang.org/x/net v0.26.0 // indirect
-	golang.org/x/sys v0.36.0 // indirect
-	golang.org/x/text v0.16.0 // indirect
+	golang.org/x/net v0.55.0 // indirect
+	golang.org/x/sys v0.45.0 // indirect
+	golang.org/x/text v0.37.0 // indirect
 )
