@@ -10,7 +10,7 @@ require (
 	github.com/google/go-github/v61 v61.0.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/muesli/reflow v0.3.0
-	golang.org/x/oauth2 v0.21.0
+	golang.org/x/oauth2 v0.27.0
 	golang.org/x/sync v0.17.0
 	golang.org/x/term v0.24.0
 )
